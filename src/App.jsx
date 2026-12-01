@@ -13,6 +13,8 @@ import {
   totalMinutes,
   timeline,
   formatTime,
+  finishTime,
+  DAY_END,
 } from './plan.js';
 import { roadPath } from './route.js';
 
@@ -53,6 +55,7 @@ export default function App() {
 
   // Shown after a change if some sites still have nobody.
   const waitingNote = (next) => (next.waiting.length ? `, ${next.waiting.length} kohdetta odottaa tekijää` : '');
+  const lateCount = plan.routes.filter((route) => finishTime(route.stops) > DAY_END).length;
   const whoHas = (next, site) => next.routes.find((route) => route.stops.includes(site))?.cleaner ?? 'odottaa tekijää';
 
   return (
@@ -83,6 +86,12 @@ export default function App() {
           </div>
           <p className="total">
             Ajoa yhteensä <strong>{Math.round(totalMinutes(plan))} min</strong>
+            {lateCount > 0 && (
+              <span className="late">
+                {' '}
+                · {lateCount} yli työajan (klo {formatTime(DAY_END)})
+              </span>
+            )}
           </p>
           {/* Always rendered so screen readers announce new messages. */}
           <p className="message" role="status">
@@ -115,15 +124,20 @@ export default function App() {
           {plan.routes.map((route, i) => {
             const visits = timeline(route.stops);
             const isChanged = changed.includes(route.cleaner) && !route.sick;
+            const finish = finishTime(route.stops);
             return (
               <li key={route.cleaner} className="route" style={{ '--route': colorOf(i) }} data-changed={isChanged}>
                 <div className="route-head">
                   <h2>{route.cleaner}</h2>
                   {isChanged && <span className="changed">muuttui</span>}
                   <span className="route-meta">
-                    {route.sick
-                      ? 'Sairaana'
-                      : `${Math.round(route.minutes)} min ajoa · valmis ${formatTime(visits.at(-1)?.leave ?? 0)}`}
+                    {route.sick ? 'Sairaana' : `${Math.round(route.minutes)} min ajoa · valmis `}
+                    {!route.sick && (
+                      <span className={finish > DAY_END ? 'late' : undefined}>
+                        {formatTime(finish)}
+                        {finish > DAY_END && ' – yli työajan'}
+                      </span>
+                    )}
                   </span>
                   <button
                     type="button"

@@ -6,6 +6,7 @@ const STOPS_PER_CLEANER = 5;
 // A full working day. Also keeps bestRoute fast: 7! = 5 040 orders to try.
 const MAX_STOPS = 7;
 const DAY_START = 8 * 60; // 08:00, as minutes after midnight
+export const DAY_END = 16 * 60; // finishing later than this is overtime
 // shortcut: every site takes the same time; add a per-site duration to data.js if sites differ.
 const CLEAN_MINUTES = 60;
 
@@ -92,6 +93,11 @@ export function timeline(stops) {
     here = stop;
     return { stop, arrive, leave: clock };
   });
+}
+
+// When the cleaner leaves the last site; DAY_START for an empty day.
+export function finishTime(stops) {
+  return timeline(stops).at(-1)?.leave ?? DAY_START;
 }
 
 // 495.4 -> "8:15". Rounds first so 59.6 minutes never shows as ":60".

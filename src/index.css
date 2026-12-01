@@ -265,3 +265,9 @@ button:focus-visible {
     transition: none;
   }
 }
+
+/* Past the end of the working day: text says so too, colour is not the only signal. */
+.late {
+  font-weight: 600;
+  color: var(--warn);
+}

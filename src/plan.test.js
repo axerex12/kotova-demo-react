@@ -10,6 +10,8 @@ import {
   markSick,
   addSubstitute,
   changedCleaners,
+  finishTime,
+  DAY_END,
 } from './plan.js';
 import { OFFICE, CLEANERS, SITES, URGENT_SITES } from './data.js';
 import { minutes, routeMinutes } from './route.js';
@@ -124,4 +126,17 @@ test('changedCleaners lists only routes whose stops changed', () => {
   assert.deepEqual(changedCleaners(plan, after), [who]);
 
   assert.deepEqual(changedCleaners(plan, addSubstitute(plan, 'Sijainen 1')), ['Sijainen 1']);
+});
+
+test('finishTime is when the last site is done; an empty day finishes at 8:00', () => {
+  const stops = SITES.slice(0, 3);
+  assert.equal(finishTime(stops), timeline(stops).at(-1).leave);
+  assert.equal(finishTime([]), 8 * 60);
+});
+
+test('seven sites in a day can run past the end of the working day', () => {
+  // 7 h of cleaning from 8:00 leaves under 60 min for driving before 16:00.
+  const far = SITES.filter((s) => /Vuosaari|Lauttasaari|Malmi|Eira|Itäkeskus|Kannelmäki|Jätkäsaari/.test(s.name));
+  assert.equal(far.length, 7);
+  assert.ok(finishTime(far) > DAY_END);
 });
