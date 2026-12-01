@@ -41,6 +41,12 @@ body {
   padding-left: 20px;
 }
 
+/* Same-width digits so the times line up in a column. */
+.time {
+  font-variant-numeric: tabular-nums;
+  color: #666;
+}
+
 .map {
   flex: 1;
 }

@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react';
 import { MapContainer, TileLayer, CircleMarker, Polyline, Tooltip } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { OFFICE, CLEANERS, SITES, URGENT_SITES } from './data.js';
-import { assignRandom, optimize, totalMinutes } from './plan.js';
+import { assignRandom, optimize, totalMinutes, timeline, formatTime } from './plan.js';
 import { roadPath } from './route.js';
 
 const COLORS = ['#d62728', '#2ca02c', '#1f77b4', '#ff7f0e']; // one per cleaner
@@ -48,8 +48,13 @@ export default function App() {
               {route.cleaner} · {Math.round(route.minutes)} min ajoa
             </h2>
             <ol>
-              {route.stops.map((stop) => (
-                <li key={stop.name}>{stop.name}</li>
+              {timeline(route.stops).map(({ stop, arrive, leave }) => (
+                <li key={stop.name}>
+                  <span className="time">
+                    {formatTime(arrive)}–{formatTime(leave)}
+                  </span>{' '}
+                  {stop.name}
+                </li>
               ))}
             </ol>
           </section>
