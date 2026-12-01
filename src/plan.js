@@ -3,7 +3,8 @@ import { OFFICE, URGENT_SITES } from './data.js';
 import { bestRoute, minutes, routeMinutes } from './route.js';
 
 const STOPS_PER_CLEANER = 5;
-// A full working day. Also keeps bestRoute fast: 7! = 5 040 orders to try.
+// Speed guard for bestRoute (7! = 5 040 orders to try). The business rule is DAY_END;
+// 8 sites can never fit anyway (8 h of cleaning from 8:00 ends at 16:00 before any driving).
 const MAX_STOPS = 7;
 const DAY_START = 8 * 60; // 08:00, as minutes after midnight
 export const DAY_END = 16 * 60; // finishing later than this is overtime
@@ -43,14 +44,16 @@ export function optimize(plan) {
   return { ...plan, routes: plan.routes.map((route) => withStops(route, bestRoute(OFFICE, route.stops))) };
 }
 
-// Gives one site to the cleaner and position that add the fewest drive minutes.
-// Sick cleaners and full days are skipped. If nobody has room the site goes to `waiting`, never lost.
+// Gives one site to the cleaner and position that add the fewest drive minutes (the goal),
+// as long as that cleaner still finishes by DAY_END (the rule). Sick cleaners are skipped.
+// If nobody can take it in time, the site goes to `waiting` for the supervisor, never lost.
 export function insertCheapest(plan, site) {
   let best = null; // { index, stops, extra }
   plan.routes.forEach((route, index) => {
     if (route.sick || route.stops.length >= MAX_STOPS) return;
     for (let pos = 0; pos <= route.stops.length; pos++) {
       const stops = route.stops.toSpliced(pos, 0, site); // copy with site inserted at pos
+      if (finishTime(stops) > DAY_END) continue; // would cause overtime
       const extra = routeMinutes(OFFICE, stops) - route.minutes;
       if (!best || extra < best.extra) best = { index, stops, extra };
     }

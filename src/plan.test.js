@@ -60,61 +60,93 @@ test('formatTime shows hours and two-digit minutes', () => {
   assert.equal(formatTime(8 * 60 + 59.6), '9:00'); // not "8:60"
 });
 
-test('urgent job goes to exactly one cleaner, at the cheapest spot', () => {
+const pick = (pattern) => SITES.filter((s) => pattern.test(s.name));
+const allOnTime = (plan) => plan.routes.every((route) => finishTime(route.stops) <= DAY_END);
+const placedPlusWaiting = (plan) => countStops(plan) + plan.waiting.length;
+
+test('urgent job goes to exactly one cleaner, at the cheapest on-time spot', () => {
   const plan = optimize(assignRandom(CLEANERS, SITES));
   const site = URGENT_SITES[0];
   const after = insertCheapest(plan, site);
 
   assert.equal(countStops(after), countStops(plan) + 1);
   assert.equal(after.routes.filter((route) => route.stops.includes(site)).length, 1);
-  // Cheapest spot: never worse than simply adding it to the end of any route.
+  assert.ok(allOnTime(after));
+  // Cheapest: never worse than adding it to the end of any route that would still finish on time.
   const extra = totalMinutes(after) - totalMinutes(plan);
   for (const route of plan.routes) {
-    assert.ok(extra <= routeMinutes(OFFICE, [...route.stops, site]) - route.minutes + 1e-9);
+    const appended = [...route.stops, site];
+    if (finishTime(appended) > DAY_END) continue;
+    assert.ok(extra <= routeMinutes(OFFICE, appended) - route.minutes + 1e-9);
   }
 });
 
-test('sick cleaner: their sites go to the others and none are lost', () => {
-  const after = markSick(assignRandom(CLEANERS, SITES), 'Aino');
+test('a cleaner who would finish late is skipped, even if they are closest', () => {
+  // Aino already has six far-apart sites (done 15:39); any seventh ends after 16:00.
+  const plan = {
+    routes: [
+      { cleaner: 'Aino', stops: pick(/Vuosaari|Lauttasaari|Malmi|Eira|Itäkeskus|Kannelmäki/), minutes: 0 },
+      { cleaner: 'Mikko', stops: [], minutes: 0 },
+    ],
+    waiting: [],
+  };
+  const site = pick(/Jätkäsaari/)[0];
+  const after = insertCheapest(plan, site);
+  assert.deepEqual(routeOf(after, 'Mikko').stops, [site]);
+});
+
+test('if everyone would finish late, the site waits for the supervisor', () => {
+  const plan = {
+    routes: [{ cleaner: 'Aino', stops: pick(/Vuosaari|Lauttasaari|Malmi|Eira|Itäkeskus|Kannelmäki/), minutes: 0 }],
+    waiting: [],
+  };
+  const site = pick(/Jätkäsaari/)[0];
+  assert.deepEqual(insertCheapest(plan, site).waiting, [site]);
+});
+
+test('sick cleaner: their sites go to the others on time, none are lost', () => {
+  const after = markSick(optimize(assignRandom(CLEANERS, SITES)), 'Aino');
   const aino = routeOf(after, 'Aino');
 
   assert.equal(aino.sick, true);
   assert.equal(aino.stops.length, 0);
-  assert.equal(countStops(after), SITES.length);
-  assert.deepEqual(after.waiting, []); // 20 sites, 3 cleaners x 7: everything fits
+  assert.equal(placedPlusWaiting(after), SITES.length);
+  assert.ok(allOnTime(after));
   assert.equal(routeOf(optimize(after), 'Aino').sick, true); // flag survives optimize
 });
 
 test('nobody has room: leftover sites wait instead of being lost', () => {
-  let plan = markSick(assignRandom(CLEANERS, SITES), 'Aino');
-  plan = markSick(plan, 'Mikko'); // 20 sites, 2 cleaners x 7 = 14 places
+  let plan = markSick(optimize(assignRandom(CLEANERS, SITES)), 'Aino');
+  plan = markSick(plan, 'Mikko'); // 20 sites, 2 cleaners: at most 14 fit
 
-  assert.equal(countStops(plan), 14);
-  assert.equal(plan.waiting.length, 6);
+  assert.equal(placedPlusWaiting(plan), SITES.length);
+  assert.ok(plan.waiting.length >= 6);
+  assert.ok(allOnTime(plan));
 });
 
 test('urgent sites are placed before normal ones when room runs out', () => {
-  // Aino has one urgent and one normal site; Mikko has room for only one more.
-  const plan = {
+  // Mikko (done 13:34) has time for Ruskeasuo (-> 14:39) but not also Vuosaari (-> 16:04).
+  const plan = optimize({
     routes: [
-      { cleaner: 'Aino', stops: [SITES[0], URGENT_SITES[0]], minutes: 0 },
-      { cleaner: 'Mikko', stops: SITES.slice(1, 7), minutes: 0 },
+      { cleaner: 'Aino', stops: [pick(/Vuosaari/)[0], URGENT_SITES[4]], minutes: 0 },
+      { cleaner: 'Mikko', stops: pick(/Pitäjänmäki|Munkkiniemi|Töölö|Kannelmäki|Kamppi/), minutes: 0 },
     ],
     waiting: [],
-  };
+  });
   const after = markSick(plan, 'Aino');
-  assert.ok(routeOf(after, 'Mikko').stops.includes(URGENT_SITES[0]));
-  assert.deepEqual(after.waiting, [SITES[0]]);
+  assert.ok(routeOf(after, 'Mikko').stops.includes(URGENT_SITES[4]));
+  assert.deepEqual(after.waiting, pick(/Vuosaari/));
 });
 
-test('substitute takes the waiting sites', () => {
-  let plan = markSick(assignRandom(CLEANERS, SITES), 'Aino');
+test('substitute takes waiting sites, on time', () => {
+  let plan = markSick(optimize(assignRandom(CLEANERS, SITES)), 'Aino');
   plan = markSick(plan, 'Mikko');
   const after = addSubstitute(plan, 'Sijainen 1');
 
-  assert.deepEqual(after.waiting, []);
-  assert.equal(routeOf(after, 'Sijainen 1').stops.length, 6);
-  assert.equal(countStops(after), SITES.length);
+  assert.ok(routeOf(after, 'Sijainen 1').stops.length > 0);
+  assert.ok(after.waiting.length < plan.waiting.length);
+  assert.equal(placedPlusWaiting(after), SITES.length);
+  assert.ok(allOnTime(after));
 });
 
 test('changedCleaners lists only routes whose stops changed', () => {
