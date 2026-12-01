@@ -33,6 +33,8 @@ export default function App() {
   const [plan, setPlan] = useState(() => assignRandom(CLEANERS, SITES));
   const [message, setMessage] = useState('');
   const [changed, setChanged] = useState([]); // cleaners whose route the last action touched
+  const [focused, setFocused] = useState(null); // cleaner being pointed at, in the list or on the map
+  const dimmed = (cleaner) => focused !== null && focused !== cleaner;
 
   // The next reserve site not yet in a route or waiting, or undefined when all are used.
   const inUse = (site) => plan.waiting.includes(site) || plan.routes.some((route) => route.stops.includes(site));
@@ -126,7 +128,18 @@ export default function App() {
             const isChanged = changed.includes(route.cleaner) && !route.sick;
             const finish = finishTime(route.stops);
             return (
-              <li key={route.cleaner} className="route" style={{ '--route': colorOf(i) }} data-changed={isChanged}>
+              <li
+                key={route.cleaner}
+                className="route"
+                style={{ '--route': colorOf(i) }}
+                data-changed={isChanged}
+                data-focused={focused === route.cleaner}
+                // Mouse and keyboard (focus inside the row) both highlight the route on the map.
+                onMouseEnter={() => setFocused(route.cleaner)}
+                onMouseLeave={() => setFocused(null)}
+                onFocus={() => setFocused(route.cleaner)}
+                onBlur={() => setFocused(null)}
+              >
                 <div className="route-head">
                   <h2>{route.cleaner}</h2>
                   {isChanged && <span className="changed">muuttui</span>}
@@ -190,9 +203,25 @@ export default function App() {
 
           {plan.routes.map((route, i) => (
             <Fragment key={route.cleaner}>
-              <Polyline positions={roadPath(OFFICE, route.stops)} pathOptions={{ color: colorOf(i), weight: 4 }} />
+              <Polyline
+                positions={roadPath(OFFICE, route.stops)}
+                pathOptions={{
+                  color: colorOf(i),
+                  weight: focused === route.cleaner ? 7 : 4,
+                  opacity: dimmed(route.cleaner) ? 0.15 : 1,
+                }}
+                eventHandlers={{
+                  mouseover: () => setFocused(route.cleaner),
+                  mouseout: () => setFocused(null),
+                }}
+              />
               {route.stops.map((stop, n) => (
-                <Marker key={stop.name} position={toLatLng(stop)} icon={stopIcon(n + 1, colorOf(i))}>
+                <Marker
+                  key={stop.name}
+                  position={toLatLng(stop)}
+                  icon={stopIcon(n + 1, colorOf(i))}
+                  opacity={dimmed(route.cleaner) ? 0.3 : 1}
+                >
                   <Tooltip>
                     {route.cleaner} {n + 1}. {stop.name}
                   </Tooltip>
