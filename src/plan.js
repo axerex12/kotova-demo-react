@@ -1,8 +1,10 @@
 // Builds a work day: who cleans which sites, in which order.
-import { OFFICE } from './data.js';
+import { OFFICE, URGENT_SITES } from './data.js';
 import { bestRoute, minutes, routeMinutes } from './route.js';
 
 const STOPS_PER_CLEANER = 5;
+// A full working day. Also keeps bestRoute fast: 7! = 5 040 orders to try.
+const MAX_STOPS = 7;
 const DAY_START = 8 * 60; // 08:00, as minutes after midnight
 // shortcut: every site takes the same time; add a per-site duration to data.js if sites differ.
 const CLEAN_MINUTES = 60;
@@ -17,27 +19,66 @@ function shuffle(items) {
   return copy;
 }
 
-// One cleaner's day as plain data the UI can draw.
-function makeRoute(cleaner, stops) {
-  return { cleaner, stops, minutes: routeMinutes(OFFICE, stops) };
+// Copy of a route with new stops and recalculated minutes. Other fields (cleaner, sick) are kept.
+function withStops(route, stops) {
+  return { ...route, stops, minutes: routeMinutes(OFFICE, stops) };
 }
 
+// A plan is { routes, waiting }:
+//   routes:  [{ cleaner, stops, minutes, sick? }], one per cleaner
+//   waiting: sites nobody has room for; a supervisor must decide (substitute, reschedule)
+
 // Gives each cleaner 5 random sites, in random order (not optimized yet).
-// Returns [{ cleaner, stops, minutes }], one entry per cleaner.
 export function assignRandom(cleaners, sites) {
   const shuffled = shuffle(sites);
-  return cleaners.map((cleaner, i) =>
-    makeRoute(cleaner, shuffled.slice(i * STOPS_PER_CLEANER, (i + 1) * STOPS_PER_CLEANER)),
+  const routes = cleaners.map((cleaner, i) =>
+    withStops({ cleaner }, shuffled.slice(i * STOPS_PER_CLEANER, (i + 1) * STOPS_PER_CLEANER)),
   );
+  return { routes, waiting: [] };
 }
 
 // Same cleaners, same sites, each route put in its fastest order.
 export function optimize(plan) {
-  return plan.map((route) => makeRoute(route.cleaner, bestRoute(OFFICE, route.stops)));
+  return { ...plan, routes: plan.routes.map((route) => withStops(route, bestRoute(OFFICE, route.stops))) };
+}
+
+// Gives one site to the cleaner and position that add the fewest drive minutes.
+// Sick cleaners and full days are skipped. If nobody has room the site goes to `waiting`, never lost.
+export function insertCheapest(plan, site) {
+  let best = null; // { index, stops, extra }
+  plan.routes.forEach((route, index) => {
+    if (route.sick || route.stops.length >= MAX_STOPS) return;
+    for (let pos = 0; pos <= route.stops.length; pos++) {
+      const stops = route.stops.toSpliced(pos, 0, site); // copy with site inserted at pos
+      const extra = routeMinutes(OFFICE, stops) - route.minutes;
+      if (!best || extra < best.extra) best = { index, stops, extra };
+    }
+  });
+  if (!best) return { ...plan, waiting: [...plan.waiting, site] };
+  return { ...plan, routes: plan.routes.map((route, i) => (i === best.index ? withStops(route, best.stops) : route)) };
+}
+
+// Places each site in turn; urgent sites go first so normal jobs are the ones left waiting.
+function placeAll(plan, sites) {
+  const urgentFirst = sites.toSorted((a, b) => URGENT_SITES.includes(b) - URGENT_SITES.includes(a));
+  return urgentFirst.reduce((current, site) => insertCheapest(current, site), plan);
+}
+
+// The cleaner is off: their route is emptied and their sites go to the others (or to waiting).
+export function markSick(plan, cleaner) {
+  const sickRoute = plan.routes.find((route) => route.cleaner === cleaner);
+  const routes = plan.routes.map((route) => (route === sickRoute ? { ...withStops(route, []), sick: true } : route));
+  return placeAll({ ...plan, routes }, sickRoute.stops);
+}
+
+// A substitute starts from the office with an empty day; waiting sites are placed again.
+export function addSubstitute(plan, name) {
+  const routes = [...plan.routes, withStops({ cleaner: name }, [])];
+  return placeAll({ routes, waiting: [] }, plan.waiting);
 }
 
 export function totalMinutes(plan) {
-  return plan.reduce((sum, route) => sum + route.minutes, 0);
+  return plan.routes.reduce((sum, route) => sum + route.minutes, 0);
 }
 
 // When the cleaner arrives at and leaves each stop, as minutes after midnight.

@@ -24,7 +24,24 @@ body {
 
 .buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.message {
+  margin: 8px 0 0;
+  padding: 8px;
+  background: #fff4d6;
+  border-radius: 4px;
+}
+
+.sick {
+  margin-left: 8px;
+  font-size: 0.75rem;
+}
+
+.urgent {
+  font-weight: bold;
 }
 
 .total {
@@ -49,4 +66,22 @@ body {
 
 .map {
   flex: 1;
+}
+
+/* Sites nobody has room for: needs a supervisor's decision. */
+.waiting {
+  margin-top: 12px;
+  padding: 8px;
+  border: 2px dashed #c0392b;
+  border-radius: 4px;
+}
+
+.waiting h2 {
+  margin-top: 0;
+  color: #c0392b;
+}
+
+.waiting ul {
+  margin: 0 0 8px;
+  padding-left: 20px;
 }
