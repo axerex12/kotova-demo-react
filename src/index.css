@@ -1,87 +1,267 @@
-body {
-  margin: 0;
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
-  background: #fff;
-  color: #222;
+/* Colour and spacing tokens: components use these, not raw values. */
+:root {
+  --ink: #1d1f21; /* main text, 16:1 on white */
+  --ink-soft: #55595e; /* secondary text, 7:1 on white */
+  --paper: #ffffff;
+  --panel: #f5f4f1; /* sidebar background */
+  --line: #dddad3;
+  --brand: #0b6b52; /* primary actions, 6.4:1 with white text */
+  --brand-hover: #08553f;
+  --warn: #9a3412; /* waiting list, 7:1 on white */
+  --warn-bg: #fff4ed;
+  --focus: #1a5fd0;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+
+  color-scheme: light;
+  font: 15px/1.5 system-ui, 'Segoe UI', Roboto, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
 }
 
-/* Sidebar on the left, map fills the rest of the screen. */
+body {
+  margin: 0;
+}
+
+h1,
+h2 {
+  margin: 0;
+  line-height: 1.25;
+}
+
+h1 {
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+h2 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* ---- Layout: sidebar left, map fills the rest ---- */
+
 .app {
   display: flex;
-  height: 100vh;
+  height: 100dvh;
 }
 
 .sidebar {
-  width: 320px;
-  padding: 16px;
+  width: 380px;
+  flex-shrink: 0;
   overflow-y: auto;
-  box-sizing: border-box;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
 }
 
-.sidebar h1 {
-  margin-top: 0;
+.map-region,
+.map {
+  flex: 1;
+  height: 100%;
 }
 
-.buttons {
+/* Narrow screens: sidebar above, map below; the page scrolls instead of the panels. */
+@media (max-width: 768px) {
+  .app {
+    flex-direction: column;
+    height: auto;
+  }
+  .sidebar {
+    width: auto;
+    overflow: visible;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .map-region {
+    flex: none; /* flex: 1 would override the height in a column layout */
+    height: 70dvh;
+  }
+}
+
+/* ---- Toolbar ---- */
+
+.toolbar {
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.hint {
+  margin: var(--space-1) 0 var(--space-4);
+  color: var(--ink-soft);
+}
+
+.actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-}
-
-.message {
-  margin: 8px 0 0;
-  padding: 8px;
-  background: #fff4d6;
-  border-radius: 4px;
-}
-
-.sick {
-  margin-left: 8px;
-  font-size: 0.75rem;
-}
-
-.urgent {
-  font-weight: bold;
+  gap: var(--space-2);
 }
 
 .total {
-  margin: 12px 0 0;
+  margin: var(--space-4) 0 0;
 }
 
-.sidebar h2 {
-  font-size: 1rem;
-  margin-bottom: 4px;
+.message:empty {
+  display: none;
 }
 
-.sidebar ol {
-  margin-top: 0;
-  padding-left: 20px;
+.message {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--brand);
+  background: var(--paper);
 }
 
-/* Same-width digits so the times line up in a column. */
-.time {
-  font-variant-numeric: tabular-nums;
-  color: #666;
+/* ---- Buttons ---- */
+
+button {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  font: inherit;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid #b9b5ab;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
 }
 
-.map {
-  flex: 1;
+button:hover {
+  background: #ecebe6;
 }
 
-/* Sites nobody has room for: needs a supervisor's decision. */
+button.primary {
+  color: #fff;
+  background: var(--brand);
+  border-color: var(--brand);
+}
+
+button.primary:hover {
+  background: var(--brand-hover);
+}
+
+button.quiet {
+  border-color: transparent;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+button.small {
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  font-size: 0.85rem;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ---- Waiting list: needs a supervisor's decision ---- */
+
 .waiting {
-  margin-top: 12px;
-  padding: 8px;
-  border: 2px dashed #c0392b;
-  border-radius: 4px;
-}
-
-.waiting h2 {
-  margin-top: 0;
-  color: #c0392b;
+  margin: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  color: var(--warn);
+  background: var(--warn-bg);
+  border-left: 4px solid var(--warn);
 }
 
 .waiting ul {
-  margin: 0 0 8px;
+  margin: var(--space-2) 0 var(--space-3);
   padding-left: 20px;
+}
+
+/* ---- Routes: one row per cleaner, the coloured bar matches the line on the map ---- */
+
+.routes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.route {
+  padding: var(--space-3) var(--space-4) var(--space-3) calc(var(--space-4) - 2px);
+  border-left: 6px solid var(--route);
+  border-bottom: 1px solid var(--line);
+}
+
+.route[data-changed='true'] {
+  background: #fff;
+}
+
+.route-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+
+.route-meta {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.route-head button {
+  margin-left: auto;
+}
+
+.changed {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--brand);
+}
+
+.stops {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Time column + site name, so times line up. */
+.stops li {
+  display: grid;
+  grid-template-columns: 6.5em minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: 2px 0;
+}
+
+.time {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.urgent {
+  font-weight: 600;
+  color: var(--warn);
+}
+
+/* ---- Map markers ---- */
+
+.stop-marker span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  font: 600 12px/1 system-ui, sans-serif;
+  color: var(--ink);
+  background: #fff;
+  border: 3px solid;
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
 }

@@ -100,3 +100,14 @@ export function formatTime(totalMinutes) {
   const mins = String(rounded % 60).padStart(2, '0');
   return `${Math.floor(rounded / 60)}:${mins}`;
 }
+
+// Names of cleaners whose stops differ between two plans (new cleaners count as changed).
+export function changedCleaners(before, after) {
+  const same = (a, b) => a.length === b.length && a.every((stop, i) => stop === b[i]);
+  return after.routes
+    .filter((route) => {
+      const old = before.routes.find((r) => r.cleaner === route.cleaner);
+      return !old || !same(old.stops, route.stops);
+    })
+    .map((route) => route.cleaner);
+}

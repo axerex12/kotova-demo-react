@@ -9,6 +9,7 @@ import {
   insertCheapest,
   markSick,
   addSubstitute,
+  changedCleaners,
 } from './plan.js';
 import { OFFICE, CLEANERS, SITES, URGENT_SITES } from './data.js';
 import { minutes, routeMinutes } from './route.js';
@@ -112,4 +113,15 @@ test('substitute takes the waiting sites', () => {
   assert.deepEqual(after.waiting, []);
   assert.equal(routeOf(after, 'Sijainen 1').stops.length, 6);
   assert.equal(countStops(after), SITES.length);
+});
+
+test('changedCleaners lists only routes whose stops changed', () => {
+  const plan = optimize(assignRandom(CLEANERS, SITES));
+  assert.deepEqual(changedCleaners(plan, plan), []);
+
+  const after = insertCheapest(plan, URGENT_SITES[0]);
+  const who = after.routes.find((route) => route.stops.includes(URGENT_SITES[0])).cleaner;
+  assert.deepEqual(changedCleaners(plan, after), [who]);
+
+  assert.deepEqual(changedCleaners(plan, addSubstitute(plan, 'Sijainen 1')), ['Sijainen 1']);
 });
