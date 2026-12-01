@@ -1,122 +1,84 @@
-import { useState } from "react";
-import heroImg from "./assets/hero.png";
-import reactLogo from "./assets/react.svg";
-import viteLogo from "./assets/vite.svg";
-import "./App.css";
+import { Fragment, useState } from 'react';
+import { MapContainer, TileLayer, CircleMarker, Polyline, Tooltip } from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
+import { OFFICE, CLEANERS, SITES, URGENT_SITES } from './data.js';
+import { assignRandom, optimize, totalMinutes } from './plan.js';
+import { roadPath } from './route.js';
 
-function App() {
-  const [count, setCount] = useState(0);
+const COLORS = ['#d62728', '#2ca02c', '#1f77b4', '#ff7f0e']; // one per cleaner
+const ALL_POINTS = [OFFICE, ...SITES, ...URGENT_SITES];
+const toLatLng = (p) => [p.lat, p.lng]; // Leaflet wants [lat, lng] arrays
+
+export default function App() {
+  // Function form: assignRandom runs once on first render, not on every re-render.
+  const [randomPlan, setRandomPlan] = useState(() => assignRandom(CLEANERS, SITES));
+  const [optimized, setOptimized] = useState(false);
+
+  // Derived, not stored: the shown plan always matches the two states above.
+  const plan = optimized ? optimize(randomPlan) : randomPlan;
+  const before = totalMinutes(randomPlan);
+  const now = totalMinutes(plan);
+
+  function newDay() {
+    setRandomPlan(assignRandom(CLEANERS, SITES));
+    setOptimized(false);
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
+    <div className="app">
+      <aside className="sidebar">
+        <h1>Siivousreitit</h1>
+        <div className="buttons">
+          <button type="button" onClick={newDay}>
+            Arvo uudet työt
+          </button>
+          <button type="button" onClick={() => setOptimized(true)} disabled={optimized}>
+            Optimoi reitit
+          </button>
         </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
 
-      <div className="ticks"></div>
+        <p className="total">
+          Ajoa yhteensä <strong>{Math.round(now)} min</strong>
+          {optimized && ` · säästö ${Math.round(before - now)} min`}
+        </p>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+        {plan.map((route, i) => (
+          <section key={route.cleaner}>
+            <h2 style={{ color: COLORS[i] }}>
+              {route.cleaner} · {Math.round(route.minutes)} min ajoa
+            </h2>
+            <ol>
+              {route.stops.map((stop) => (
+                <li key={stop.name}>{stop.name}</li>
+              ))}
+            </ol>
+          </section>
+        ))}
+      </aside>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      <MapContainer className="map" bounds={ALL_POINTS.map(toLatLng)}>
+        <TileLayer
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        />
+
+        <CircleMarker center={toLatLng(OFFICE)} radius={10} pathOptions={{ color: 'black' }}>
+          <Tooltip>{OFFICE.name}</Tooltip>
+        </CircleMarker>
+
+        {plan.map((route, i) => (
+          <Fragment key={route.cleaner}>
+            <Polyline positions={roadPath(OFFICE, route.stops)} pathOptions={{ color: COLORS[i] }} />
+            {route.stops.map((stop, n) => (
+              <CircleMarker key={stop.name} center={toLatLng(stop)} radius={7} pathOptions={{ color: COLORS[i] }}>
+                <Tooltip>
+                  {route.cleaner} {n + 1}. {stop.name}
+                </Tooltip>
+              </CircleMarker>
+            ))}
+          </Fragment>
+        ))}
+      </MapContainer>
+    </div>
   );
 }
-
-export default App;
