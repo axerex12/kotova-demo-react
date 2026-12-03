@@ -185,7 +185,8 @@ export default function App() {
       </aside>
 
       <main className="map-region" aria-label="Kartta siivoojien reiteistä">
-        <MapContainer className="map" bounds={ALL_POINTS.map(toLatLng)}>
+        {/* Fractional zoom lets the city fill a narrow phone screen instead of rounding down a whole level. */}
+        <MapContainer className="map" bounds={ALL_POINTS.map(toLatLng)} zoomSnap={0.25}>
           <TileLayer
             url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
