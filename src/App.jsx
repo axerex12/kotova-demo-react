@@ -191,7 +191,7 @@ export default function App() {
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           />
 
-          <CircleMarker center={toLatLng(OFFICE)} radius={9} pathOptions={{ color: '#1d1f21', fillOpacity: 1 }}>
+          <CircleMarker center={toLatLng(OFFICE)} radius={9} pathOptions={{ color: '#000c54', fillOpacity: 1 }}>
             <Tooltip>{OFFICE.name}</Tooltip>
           </CircleMarker>
 

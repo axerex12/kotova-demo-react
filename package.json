@@ -12,6 +12,8 @@
     "roads": "node scripts/fetch-roads.js"
   },
   "dependencies": {
+    "@fontsource/nunito-sans": "^5.3.0",
+    "@fontsource/roboto": "^5.3.0",
     "leaflet": "^1.9.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

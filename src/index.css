@@ -1,15 +1,17 @@
-/* Colour and spacing tokens: components use these, not raw values. */
+/* Colour and spacing tokens: components use these, not raw values.
+   Brand values follow kotova.fi: navy buttons, Nunito Sans headings, Roboto text. */
 :root {
-  --ink: #1d1f21; /* main text, 16:1 on white */
-  --ink-soft: #55595e; /* secondary text, 7:1 on white */
+  --ink: #333639; /* main text, 12:1 on white */
+  --ink-strong: #131619; /* headings */
+  --ink-soft: #55595e; /* secondary text, 6.7:1 on the panel */
   --paper: #ffffff;
-  --panel: #f5f4f1; /* sidebar background */
-  --line: #dddad3;
-  --brand: #0b6b52; /* primary actions, 6.4:1 with white text */
-  --brand-hover: #08553f;
+  --panel: #f7fafd; /* sidebar background */
+  --line: #dde3ec;
+  --brand: #000c54; /* primary actions, 17:1 with white text */
+  --brand-hover: #213f80;
   --warn: #9a3412; /* waiting list, 7:1 on white */
   --warn-bg: #fff4ed;
-  --focus: #1a5fd0;
+  --focus: #007ca8;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -17,7 +19,7 @@
   --space-5: 24px;
 
   color-scheme: light;
-  font: 15px/1.5 system-ui, 'Segoe UI', Roboto, sans-serif;
+  font: 15px/1.5 Roboto, system-ui, 'Segoe UI', sans-serif;
   color: var(--ink);
   background: var(--paper);
 }
@@ -30,16 +32,18 @@ h1,
 h2 {
   margin: 0;
   line-height: 1.25;
+  font-family: 'Nunito Sans', system-ui, sans-serif;
+  color: var(--ink-strong);
 }
 
 h1 {
-  font-size: 1.4rem;
-  font-weight: 700;
+  font-size: 1.5rem;
+  font-weight: 900;
 }
 
 h2 {
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 /* ---- Layout: sidebar left, map fills the rest ---- */
@@ -120,17 +124,17 @@ button {
   min-height: 36px;
   padding: 0 var(--space-3);
   font: inherit;
-  font-weight: 500;
-  color: var(--ink);
+  font-weight: 700;
+  color: var(--brand);
   background: var(--paper);
-  border: 1px solid #b9b5ab;
-  border-radius: 6px;
+  border: 1px solid var(--brand);
+  border-radius: 4px;
   cursor: pointer;
   transition: background-color 120ms ease-out;
 }
 
 button:hover {
-  background: #ecebe6;
+  background: #eaf0f8;
 }
 
 button.primary {
